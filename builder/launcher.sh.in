@@ -1,0 +1,103 @@
+#!/bin/sh
+# SnowApp uses its native US formatting with a separate RU or EN text catalog.
+# The language menu writes a one-shot request and reboots the device.
+set -u
+base=/data/custom/cgs1-ui
+stock=/data/custom/cgs1-setup/stock/SnowApp
+cfg=/data/etc/setting.ini
+cfg_tmp=/data/etc/.setting.ui.$$
+language_tmp="$base/.language.$$"
+catalog_tmp=/data/.rus.qm.$$
+original_mask=$(umask)
+umask 077
+
+matches() {
+    [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d ' ' -f 1)" = "$2" ]
+}
+
+fallback() {
+    rm -f "$language_tmp" "$catalog_tmp" "$cfg_tmp"
+    umask "$original_mask"
+    echo 'CGS1: custom UI unavailable, trying original application' >&2
+    if [ -x "$stock" ] && matches "$stock" '@STOCK_SHA256@'; then
+        exec "$stock" "$@"
+    fi
+    echo 'CGS1: original application unavailable or damaged' >&2
+    exit 41
+}
+
+[ -x "$base/SnowApp" ] && matches "$base/SnowApp" '@APP_SHA256@' || fallback "$@"
+raw=
+if [ -f "$cfg" ]; then
+    raw=$(awk '
+        /^[[:space:]]*\[/ { app = ($0 ~ /^[[:space:]]*\[application\][[:space:]]*$/) }
+        app && /^[[:space:]]*language[[:space:]]*=/ {
+            sub(/^[^=]*=[[:space:]]*/, "")
+            sub(/[[:space:]]*$/, "")
+            print
+            exit
+        }' "$cfg") || fallback "$@"
+fi
+saved=
+if [ -f "$base/language" ]; then
+    saved=$(cat "$base/language") || fallback "$@"
+fi
+selected=$saved
+if [ ! -f "$base/first-run" ]; then
+    case "$raw" in
+      4097) selected=en ;;
+      4098) selected=ru ;;
+    esac
+fi
+case "$selected" in
+  ru) expected='@RU_SHA256@' ;;
+  en) expected='@EN_SHA256@' ;;
+  *) fallback "$@" ;;
+esac
+catalog="$base/$selected.qm"
+matches "$catalog" "$expected" || fallback "$@"
+
+# Commit the selection before consuming its transient request. A failed
+# first launch leaves the marker in place so the installer's choice wins.
+if [ "$saved" != "$selected" ]; then
+    if [ -f "$base/language" ]; then
+        cp -p "$base/language" "$language_tmp" || fallback "$@"
+    fi
+    printf '%s\n' "$selected" >"$language_tmp" || fallback "$@"
+    mv -f "$language_tmp" "$base/language" || fallback "$@"
+fi
+if ! cmp -s "$catalog" /data/rus.qm; then
+    cp -p "$catalog" "$catalog_tmp" || fallback "$@"
+    mv -f "$catalog_tmp" /data/rus.qm || fallback "$@"
+fi
+if [ "$raw" != 4096 ]; then
+    input=/dev/null
+    if [ -f "$cfg" ]; then
+        cp -p "$cfg" "$cfg_tmp" || fallback "$@"
+        input=$cfg
+    fi
+    awk '
+        /^[[:space:]]*\[/ {
+            if (app && !written) { print "language=4096"; written=1 }
+            app=($0 ~ /^[[:space:]]*\[application\][[:space:]]*$/)
+            if (app) seen=1
+        }
+        app && /^[[:space:]]*language[[:space:]]*=/ {
+            print "language=4096"
+            written=1
+            next
+        }
+        { print }
+        END {
+            if (!seen) print "[application]"
+            if (!written) print "language=4096"
+        }' "$input" >"$cfg_tmp" || fallback "$@"
+    mv -f "$cfg_tmp" "$cfg" || fallback "$@"
+fi
+if [ -f "$base/first-run" ]; then
+    rm -f "$base/first-run" || fallback "$@"
+fi
+umask "$original_mask"
+/bin/sh /data/custom/cgs1-weather/start-weather.sh || :
+/bin/sh /data/custom/cgs1-news/start-news.sh || :
+exec "$base/SnowApp" "$@"

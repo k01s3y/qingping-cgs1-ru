@@ -1,0 +1,4 @@
+{
+  "defaults": ["tass", "rbc", "interfax", "nvd", "cisa-kev"],
+  "feeds": []
+}

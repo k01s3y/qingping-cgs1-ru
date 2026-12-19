@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Synthetic Atom</title>
+  <entry><id>atom-xhtml</id><title type="html">A &amp;amp; B</title><updated>2026-11-14T17:30:00Z</updated><link rel="self" href="https://news.example/feed/entry"/><link rel="alternate" href="/article/atom"/><summary>Summary.</summary><content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>First <b>paragraph</b>.</p><p>Second.</p><script>bad()</script></div></content></entry>
+  <entry><id>external</id><title>External content</title><published>2026-11-14T18:00:00+04:00</published><link href="https://unapproved.example/story"/><summary type="html">&lt;p&gt;Available summary.&lt;/p&gt;</summary><content src="https://unapproved.example/full" type="text/html"/></entry>
+</feed>

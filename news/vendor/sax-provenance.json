@@ -1,0 +1,26 @@
+{
+  "package": "sax",
+  "version": "1.4.1",
+  "upstream": "https://github.com/isaacs/sax-js/tree/v1.4.1",
+  "checked_utc": "2026-11-14T16:44:40.628619+00:00",
+  "license": "ISC; bundled String.fromCodePoint polyfill has MIT notice included in LICENSE.sax-js",
+  "upstream_package_json": "https://raw.githubusercontent.com/isaacs/sax-js/v1.4.1/package.json",
+  "engines_in_upstream_package": null,
+  "modifications": "None; exact downloaded upstream files",
+  "reason_for_pinning": "Node 6.2.1 target; newer sax releases may require newer Node runtimes. Parser uses only this local vendored module.",
+  "download_limit_bytes_per_file": 131072,
+  "files": [
+    {
+      "file": "sax.js",
+      "url": "https://raw.githubusercontent.com/isaacs/sax-js/v1.4.1/lib/sax.js",
+      "bytes": 44774,
+      "sha256": "e221d28f41ed2b3d7122cf5962772cffe43ae976d8c060cc116470d5cedf54c0"
+    },
+    {
+      "file": "LICENSE.sax-js",
+      "url": "https://raw.githubusercontent.com/isaacs/sax-js/v1.4.1/LICENSE",
+      "bytes": 2031,
+      "sha256": "e8bf477df410baa41d44132e676d16a5372cf1798599fac2823376dc95e94eee"
+    }
+  ]
+}
