@@ -2,7 +2,32 @@
 
 Русский интерфейс, почасовой прогноз Яндекс Погоды на 48 часов и новости из RSS и Atom для монитора качества воздуха **Qingping Air Monitor CGS1**. Установщик для Windows обновляет интерфейс по USB. Для прогноза понадобятся свой ключ Яндекса и координаты.
 
-**Как узнать свой прибор.** Проверьте код модели на наклейке корпуса. Для этого проекта подходит только **CGS1**. В [декларации производителя](https://qingping.co/static/media/snow_eu_doc.pdf#page=5) он называется Qingping Air Monitor, в [документации FCC](https://fcc.report/FCC-ID/2AQ3F-CGS1/4025937.pdf#page=4) — ClearGrass Air Monitor. В [российских магазинах](https://www.iq-mi.ru/catalog/ryukzaki_chemodany_i_instrumenty/umnyy_dom/1993/) встречается название Xiaomi Mijia ClearGrass Air Detector. Модели Air Monitor Lite и Air Monitor 2 не поддерживаются.
+[Скачать установщик для Windows](https://github.com/k01s3y/qingping-cgs1-ru/releases) · [Проверить модель](#совместимость) · [Установка](#установить-на-windows)
+
+## Экраны на русском
+
+| Яндекс Погода | Качество воздуха | Настройки |
+| :---: | :---: | :---: |
+| [![Температура, ветер и почасовой прогноз](docs/screenshots/weather.png)](docs/screenshots/weather.png) | [![PM2.5, tVOC, CO₂, температура и влажность](docs/screenshots/air.png)](docs/screenshots/air.png) | [![Меню настроек CGS1 на русском языке](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
+| **Новости и баннеры** | **Чтение статьи** | **Информационная безопасность** |
+| [![Лента новостей и выбор темы уведомлений](docs/screenshots/news.png)](docs/screenshots/news.png) | [![Статья из RSS на экране прибора](docs/screenshots/reader.png)](docs/screenshots/reader.png) | [![Вкладка ИБ с примерами записей CVE и оценками CVSS](docs/screenshots/security.png)](docs/screenshots/security.png) |
+
+Нажмите на снимок, чтобы открыть его в размере 720 × 720. Экраны сняты в Qt на компьютере. Город, прогноз, показания, новости и номера CVE приведены для примера. На приборе шрифт цифр может немного отличаться.
+
+## Совместимость
+
+Сверьте маркировку на корпусе. Подходит только **CGS1**. Air Monitor Lite и Air Monitor 2 не поддерживаются.
+
+Один и тот же анализатор качества воздуха встречается под разными названиями.
+
+| Где указано | Название модели |
+| --- | --- |
+| [Декларация Qingping](https://qingping.co/static/media/snow_eu_doc.pdf#page=5) | Qingping Air Monitor CGS1 |
+| [Документация FCC](https://fcc.report/FCC-ID/2AQ3F-CGS1/4025937.pdf#page=4) | ClearGrass Air Monitor CGS1 |
+| [Российские магазины](https://www.iq-mi.ru/catalog/ryukzaki_chemodany_i_instrumenty/umnyy_dom/1993/) | Xiaomi Mijia ClearGrass Air Detector CGS1 |
+| [Обзор iXBT](https://www.ixbt.com/live/chome/monitor-kachestva-vozduha-xiaomi-cleargrass-cgs1-obzor-vozmozhnosti-podklyuchenie-v-home-assistant.html) | Xiaomi ClearGrass CGS1, ClearGrass Qingping S1 |
+| [4PDA](https://4pda.to/forum/index.php?showtopic=1095525) и [Jeedom](https://community.jeedom.com/t/qingping-air-monitor-cleargrass-s1-cgs1/40390) | Xiaomi Qingping Air Monitor CGS1, ClearGrass S1 |
+| [Китайское название](https://best.pconline.com.cn/yuanchuang/6530536.html) | 青萍空气检测仪 CGS1 |
 
 **Предварительная версия для CGS1 с прошивкой 4.1.8_0287.** Установщик проверяет точную версию приложения по SHA-256. Сборка и возврат к оригиналу проверены на модели файловой системы прибора. Эту публичную сборку пока предстоит проверить на физическом CGS1.
 

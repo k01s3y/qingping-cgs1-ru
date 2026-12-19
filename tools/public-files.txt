@@ -12,6 +12,12 @@ builder/README.md
 builder/ru.qm
 builder/ru.ts
 builder/test_builder.py
+docs/screenshots/air.png
+docs/screenshots/news.png
+docs/screenshots/reader.png
+docs/screenshots/security.png
+docs/screenshots/settings.png
+docs/screenshots/weather.png
 installer/__init__.py
 installer/activate.sh
 installer/config.py
