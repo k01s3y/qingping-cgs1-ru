@@ -11,9 +11,9 @@ import sys
 import tempfile
 import time
 
-from builder import STOCK_SHA256
+from builder import STOCK_SHA256, MAX_STOCK_SIZE
 from .config import Options, SetupError, checked_feeds
-from .package import ROOT, LOADER, digest, assemble
+from .package import ROOT, loader_hash, digest, assemble, verify_build
 
 BASE = "/data/custom/cgs1-setup"
 APP = "/data/bin/SnowApp"
@@ -44,6 +44,16 @@ class Status:
     has_key: bool
     has_location: bool
     free_kb: int
+    original: str
+    original_size: int
+
+    @property
+    def modified(self):
+        return self.installed != self.original
+
+    @property
+    def variant(self):
+        return self.original != STOCK_SHA256
 
 
 class Device:
@@ -76,12 +86,14 @@ class Device:
             raise SetupError("Команда на приборе не завершилась. Проверьте совместимость и повторите проверку.")
         return answer[:-len(OK)].strip()
 
-    def inspect(self):
+    def _probe(self):
+        """Check device ownership and backup identity, without classifying Qt compatibility."""
         try:
             reply = self.shell(
                 'test "$(id -u)" = 0; test "$(uname -m)" = armv7l; '
                 'test -x /usr/bin/node; test -r /data/etc/setting.ini; '
-                'for t in sha256sum tar awk readlink curl flock; do command -v "$t" >/dev/null; done; '
+                'for t in sha256sum tar awk readlink curl flock wc; do command -v "$t" >/dev/null; done; '
+                f'test -f {APP}; test ! -L {APP}; '
                 f'sha256sum {APP} | cut -d " " -f 1; '
                 "df -k /data | awk 'END {print $(NF-2)}'; "
                 f'if [ -e {BASE} ] || [ -L {BASE} ]; then test ! -L {BASE}; cat {BASE}/owner; '
@@ -91,23 +103,46 @@ class Device:
         except (SetupError, ValueError):
             raise SetupError("Не удалось подтвердить модель, права ADB или структуру системы CGS1.") from None
         managed = owner == MARKER
-        if (owner not in ("factory", MARKER) or installed not in (STOCK_SHA256, LOADER)
-                or (installed == LOADER and not managed)):
-            raise SetupError("Поддерживается штатный CGS1 4.1.8_0287 или его обновление этим установщиком. Запись отменена.")
+        if owner not in ("factory", MARKER) or not re.fullmatch("[0-9a-f]{64}", installed):
+            raise SetupError("Не удалось определить установленное приложение. Запись отменена.")
         try:
             extra = self.shell(
                 f"cd /data; for m in ui weather news; do x=custom/cgs1-$m; "
                 f'if [ -e "$x" ] || [ -L "$x" ]; then test "{int(managed)}" = 1; '
                 f'test "$(readlink "$x")" = "{BASE}/state/$m"; fi; done; '
-                f'if [ -e {STOCK} ]; then sha256sum {STOCK} | cut -d " " -f 1; else echo none; fi; '
+                f'if [ -e {STOCK} ]; then test -f {STOCK}; test ! -L {STOCK}; '
+                f'sha256sum {STOCK} | cut -d " " -f 1; wc -c < {STOCK}; '
+                f'else echo none; wc -c < {APP}; fi; '
+                f'if [ -f {BASE}/stock/sha256 ]; then cat {BASE}/stock/sha256; else echo legacy; fi; '
                 f'for f in key location.json; do if [ -s {BASE}/current/weather/$f ]; '
                 'then echo y; else echo n; fi; done')
-            backup, key, place = extra.splitlines()
+            backup, size, recorded, key, place = extra.splitlines()
+            size = int(size)
         except (SetupError, ValueError):
             raise SetupError("Найдены сторонние файлы CGS1. Установщик не будет их заменять.") from None
-        if backup != STOCK_SHA256 and (backup != "none" or installed == LOADER):
-            raise SetupError("Копия оригинального приложения повреждена или отсутствует.")
-        return Status(installed, managed, backup == STOCK_SHA256, key == "y", place == "y", space)
+        saved = backup != "none"
+        original = backup if saved else installed
+        if saved:
+            trusted = STOCK_SHA256 if recorded == "legacy" else recorded
+            if not managed or not re.fullmatch("[0-9a-f]{64}", trusted) or original != trusted:
+                raise SetupError("Копия оригинального приложения повреждена или отсутствует.")
+            if installed not in (original, loader_hash(original)):
+                raise SetupError("Приложение изменилось после установки. Сохранённая копия не подходит.")
+        elif recorded != "legacy" or installed == loader_hash(STOCK_SHA256):
+            raise SetupError("Нет проверенной копии оригинального приложения.")
+        if original != STOCK_SHA256 and not (52 <= size <= MAX_STOCK_SIZE):
+            raise SetupError("Размер SnowApp не соответствует поддерживаемым сборкам CGS1. "
+                             "Эталонная прошивка — 4.1.8_0287.")
+        return Status(installed, managed, saved, key == "y", place == "y", space, original, size)
+
+    def inspect(self):
+        info = self._probe()
+        if info.variant:
+            with tempfile.TemporaryDirectory(prefix="cgs1-check-") as work:
+                folder = Path(work)
+                self.run("pull", STOCK if info.has_backup else APP, folder / "original")
+                verify_build(folder, info.original)
+        return info
 
     def feeds(self):
         if not self.inspect().managed:
@@ -121,8 +156,8 @@ class Device:
 
     def apply(self, options: Options | None, report):
         """Install/update or restore (None). No credentials in process arguments."""
-        report("Проверяю версию, резервную копию и свободное место…")
-        info = self.inspect()
+        report("Проверяю приложение, резервную копию и свободное место…")
+        info = self._probe()
         if options is None:
             if not info.managed or not info.has_backup:
                 raise SetupError("Установки с резервной копией на этом приборе нет.")
@@ -132,16 +167,19 @@ class Device:
                 raise SetupError("К ключу добавьте город, координаты и сдвиг UTC.")
             if options.place and not (options.key or info.has_key):
                 raise SetupError("Для первой настройки погоды укажите ключ Яндекса.")
-        required = 7 if options is None else 26
+        size_mb = (info.original_size + 1048575) // 1048576
+        required = max(7, size_mb + 2) if options is None else max(26, size_mb * 3 + 10)
         if info.free_kb < required * 1024:
             raise SetupError(f"Недостаточно места в /data. Требуется не менее {required} МиБ.")
         with tempfile.TemporaryDirectory(prefix="cgs1-") as work:
             folder = Path(work)
             if options is not None:
-                report("Собираю русскую и английскую версии из штатного приложения…")
+                report("Проверяю совместимость ресурсов другой сборки CGS1 на компьютере…" if info.variant
+                       else "Собираю русскую и английскую версии из штатного приложения…")
                 self.run("pull", STOCK if info.has_backup else APP, folder / "original")
-            bundle, expected = assemble(folder, info.installed, options)
-            report("Передаю пакет по USB и проверяю SHA-256…")
+            bundle, expected = assemble(folder, info.installed, options, original=info.original)
+            report("Пробная сборка прошла. Передаю пакет по USB и проверяю SHA-256…" if options is not None
+                   else "Передаю сценарий восстановления штатного приложения…")
             self.transfer(bundle, info, report)
         report("Перезагружаю прибор. Не отсоединяйте USB…")
         self.reboot_and_check(expected, options is None)
@@ -154,8 +192,9 @@ class Device:
         prepared = False
         try:
             # The free space may change because archives are being updated.
-            check = self.inspect()
-            if (check.installed, check.managed, check.has_backup) != (info.installed, info.managed, info.has_backup):
+            check = self._probe()
+            if (check.installed, check.managed, check.has_backup, check.original) != (
+                    info.installed, info.managed, info.has_backup, info.original):
                 raise SetupError("Состояние прибора изменилось. Повторите проверку.")
             if not info.managed:
                 self.shell(f"umask 077; mkdir -p /data/custom; mkdir {BASE}; echo {MARKER} > {BASE}/owner")
@@ -204,8 +243,8 @@ class Device:
                          "Повторите проверку или восстановление при включённом Adbd Debugging.")
 
     def clean_restored(self):
-        info = self.inspect()
-        if not (info.managed and info.has_backup and info.installed == STOCK_SHA256):
+        info = self._probe()
+        if not (info.managed and info.has_backup and not info.modified):
             raise SetupError("Запущен оригинал, очистка файлов установки не подтверждена.")
         self.shell(f'test "$(cat {BASE}/owner)" = {MARKER}; '
                    'for m in ui weather news; do x=/data/custom/cgs1-$m; '

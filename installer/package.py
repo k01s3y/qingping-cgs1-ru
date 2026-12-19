@@ -2,11 +2,14 @@
 import hashlib
 import io
 from pathlib import Path
+import re
+import struct
 import tarfile
+import zlib
 
 import certifi
 
-from builder import build, STOCK_SHA256, RU_SHA256
+from builder import build, MAX_STOCK_SIZE, RU_SHA256
 from .config import Options, SetupError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,8 +34,31 @@ def read(name):
     return blob if name.endswith(".qm") else blob.replace(b"\r\n", b"\n")
 
 
-LOADER_BYTES = read("installer/loader.sh").replace(b"@STOCK@", STOCK_SHA256.encode())
-LOADER = digest(LOADER_BYTES)
+def loader_bytes(original):
+    if not re.fullmatch(r"[a-f0-9]{64}", original):
+        raise SetupError("Не удалось проверить контрольную сумму оригинала.")
+    return read("installer/loader.sh").replace(b"@STOCK@", original.encode("ascii"))
+
+
+def loader_hash(original):
+    return digest(loader_bytes(original))
+
+
+def verify_build(folder: Path, original: str):
+    """Dry run the exact same local build used for installation."""
+    check_resources()
+    source = folder / "original"
+    if source.stat().st_size > MAX_STOCK_SIZE or digest(source.read_bytes()) != original:
+        raise SetupError("Копия SnowApp на компьютере отличается от оригинала на CGS1. Проверьте подключение.")
+    try:
+        hashes = build(source, folder / "ui")
+    except (ValueError, struct.error, zlib.error, IndexError, OverflowError):
+        raise SetupError("Структура SnowApp или ресурсы интерфейса не совместимы с этой сборкой. "
+                         "Запись на прибор не выполнялась.") from None
+    launcher = (folder / "ui/launcher.sh").read_bytes()
+    if original.encode("ascii") not in launcher or digest(launcher) != hashes["launcher.sh"]:
+        raise SetupError("Не подтверждён резервный запуск штатного приложения.")
+    return hashes
 
 
 def check_resources():
@@ -51,18 +77,18 @@ def write_tar(target, files):
             tar.addfile(info, io.BytesIO(blob))
 
 
-def assemble(folder: Path, installed: str, options: Options | None):
+def assemble(folder: Path, installed: str, options: Options | None, *, original: str):
     """options=None selects the small recovery package. Folder must be temporary."""
-    if installed not in (STOCK_SHA256, LOADER):
+    loader = loader_hash(original)
+    if installed not in (original, loader):
         raise SetupError("Неизвестная версия приложения.")
     files = {}
-    expected = STOCK_SHA256
+    expected = original
     if options is None:
         script = read("installer/restore.sh")
     else:
-        check_resources()
         built = folder / "ui"
-        hashes = build(folder / "original", built)
+        hashes = verify_build(folder, original)
         expected = hashes["SnowApp"]
         for name in ("SnowApp", "ru.qm", "en.qm"):
             files["ui/" + name] = (built / name).read_bytes()
@@ -71,10 +97,10 @@ def assemble(folder: Path, installed: str, options: Options | None):
         script = read("installer/activate.sh").replace(b"@STATIC@", " ".join(sorted(files)).encode())
         script = script.replace(b"@CLEAR@", b"1" if options.clear_weather else b"0")
         files.update(options.files())
-        files["loader.sh"] = LOADER_BYTES
+        files["loader.sh"] = loader_bytes(original)
         files["launcher.sh"] = (built / "launcher.sh").read_bytes()
     files["apply.sh"] = (script.replace(b"@INSTALLED@", installed.encode())
-                         .replace(b"@LOADER@", LOADER.encode()).replace(b"@STOCK@", STOCK_SHA256.encode()))
+                         .replace(b"@LOADER@", loader.encode()).replace(b"@STOCK@", original.encode()))
     bundle = folder / "update.tar"
     write_tar(bundle, files)
     return bundle, expected

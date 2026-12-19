@@ -1,4 +1,4 @@
-"""Targeted QML edits for 4.1.8_0287. All stock text comes from the device."""
+"""Targeted QML edits for compatible CGS1 pages. All stock text comes from the device."""
 
 from __future__ import annotations
 

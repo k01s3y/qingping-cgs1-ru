@@ -27,11 +27,18 @@ if [ ! -e "$d/stock" ]; then
     mkdir "$p/backup"
     cp -p "$app" "$p/backup/SnowApp"
     [ "$(sha "$p/backup/SnowApp")" = "@STOCK@" ]
+    printf '%s\n' '@STOCK@' > "$p/backup/sha256"
     printf '%s\n' "$lang" > "$p/backup/language"
     if [ -f /data/rus.qm ]; then cp -p /data/rus.qm "$p/backup/rus.qm"; fi
     mv "$p/backup" "$d/stock"
 fi
 [ "$(sha "$d/stock/SnowApp")" = "@STOCK@" ]
+# rc.1 accepted exactly one factory image and did not store its hash separately.
+if [ ! -f "$d/stock/sha256" ]; then
+    printf '%s\n' '@STOCK@' > "$d/stock/sha256.new"
+    mv -f "$d/stock/sha256.new" "$d/stock/sha256"
+fi
+[ "$(cat "$d/stock/sha256")" = "@STOCK@" ]
 case "$(readlink "$d/current" || :)" in
     a) next=b; prev=a ;;
     b) next=a; prev=b ;;

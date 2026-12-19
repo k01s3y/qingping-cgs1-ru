@@ -11,7 +11,7 @@ import webbrowser
 from installer import VERSION
 from installer.config import CHANNELS, SOURCES, Options, SetupError, checked_feeds, location
 from installer.device import ADB_URL, Device, find_adb
-from installer.package import LOADER, check_resources
+from installer.package import check_resources
 
 WEATHER_URL = "https://yandex.ru/pogoda/b2b/console/smarthome"
 INK = "#16293a"
@@ -72,7 +72,7 @@ class App:
         self.help_panel()
         self.bar = ttk.Progressbar(body, mode="indeterminate")
         self.bar.pack(fill="x", pady=(15, 5))
-        self.status = tk.StringVar(value="Подключите один CGS1 по USB. Прошивка 4.1.8_0287." if self.adb else
+        self.status = tk.StringVar(value="Подключите один CGS1 по USB. Можно проверить совместимость без записи." if self.adb else
                                    "ADB не найден. Откройте вкладку «Подключение и откат».")
         ttk.Label(body, textvariable=self.status, wraplength=640, style="Status.TLabel").pack(anchor="w")
         row = ttk.Frame(body, style="Page.TFrame")
@@ -286,7 +286,8 @@ class App:
                 device = Device(self.adb)
                 if task == "check":
                     info = device.inspect()
-                    status = "Установлена модификация" if info.installed == LOADER else "Штатное приложение"
+                    status = "Модификация" if info.modified else "Штатное приложение"
+                    status += ". Пробная сборка прошла" if info.variant else ". Эталон 4.1.8_0287"
                     key = "есть" if info.has_key else "нет"
                     result = f"{status}. Свободно {info.free_kb // 1024} МиБ. Ключ погоды — {key}."
                 elif task == "feeds":

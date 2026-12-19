@@ -6,7 +6,7 @@
 
 ## Description
 
-Русификация Qingping Air Monitor CGS1 для прошивки 4.1.8_0287. Яндекс Погода на 48 часов, RSS/Atom и уведомления. Монитор также известен как ClearGrass Air Monitor, Xiaomi Mijia ClearGrass Air Detector, Xiaomi ClearGrass CGS1, ClearGrass S1 и 青萍空气检测仪. Установка по USB с Windows.
+Русификация монитора качества воздуха Qingping Air Monitor CGS1. Яндекс Погода на 48 часов, RSS/Atom и уведомления. Другие названия — ClearGrass Air Monitor, Xiaomi Mijia ClearGrass Air Detector, Xiaomi ClearGrass CGS1, ClearGrass S1 и 青萍空气检测仪. Установщик для Windows с проверкой совместимости по USB.
 
 ## Topics
 

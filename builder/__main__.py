@@ -9,7 +9,7 @@ from . import build
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True, help="Original SnowApp, CGS1 4.1.8_0287")
+    parser.add_argument("--source", type=Path, required=True, help="Original SnowApp from a CGS1")
     parser.add_argument("--output-dir", type=Path, required=True, help="New or empty private directory")
     args = parser.parse_args()
     try:
